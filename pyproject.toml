@@ -1,0 +1,18 @@
+[project]
+name = "stringlines"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "cyclopts>=4.5.2",
+    "duckdb-engine>=0.17.0",
+    "nyct-gtfs>=2.1.0",
+    "pandas>=3.0.0",
+    "pyarrow>=23.0.0",
+    "pydantic>=2.12.5",
+    "pydantic-to-pyarrow>=0.1.6",
+    "rich>=14.3.2",
+    "sqlalchemy>=2.0.46",
+    "sqlmodel>=0.0.33",
+]
