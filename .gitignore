@@ -11,3 +11,4 @@ wheels/
 data-archives
 *.duckdb
 *.parquet
+foo.json

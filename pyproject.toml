@@ -15,5 +15,6 @@ dependencies = [
     "rich>=14.3.2",
     "sqlalchemy>=2.0.46",
     "sqlmodel>=0.0.33",
+    "structlog>=25.5.0",
     "tqdm>=4.67.3",
 ]
