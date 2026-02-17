@@ -14,7 +14,7 @@ from cyclopts import App
 import requests
 import structlog
 
-from stringlines.stringlines_protobufs.py import FeedHeader, FeedEntity, FeedMessage
+from stringlines.proto_definitions.py import FeedHeader, FeedEntity, FeedMessage
 
 logger = structlog.get_logger(__name__)
 app = App()
