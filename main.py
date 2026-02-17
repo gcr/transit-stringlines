@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 import datetime
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal
 
@@ -11,7 +12,7 @@ from cyclopts import App
 from nyct_gtfs import NYCTFeed, Trip
 from pydantic import BaseModel
 from pydantic_to_pyarrow import get_pyarrow_schema
-from tqdm.auto import tqdm
+from tqdm.rich import tqdm
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -47,9 +48,9 @@ class TripUpdate(BaseModel):
     location_stop_id: str | None
     location_status: Literal["INCOMING_AT", "STOPPED_AT", "IN_TRANSIT_TO"] | None
 
-    past_stops: list[StopUpdate]
+    all_stops: list[StopUpdate]
     "The train has departed these stations."
-    upcoming_stops: list[StopUpdate]
+    scheduled_stops: list[StopUpdate]
     "The train has not yet departed these stations. (Could be sitting at the first one if location_status is STOPPED_AT)"
 
     @classmethod
@@ -92,8 +93,8 @@ class TripUpdate(BaseModel):
                 last_position_update=trip.last_position_update,
                 location_stop_id=trip.location,
                 location_status=trip.location_status,
-                past_stops=[],
-                upcoming_stops=upcoming_stops,
+                all_stops=[],
+                scheduled_stops=upcoming_stops,
             )
             result.append(tripupdate)
         return result
@@ -105,15 +106,15 @@ def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) 
 
     See https://github.com/ResidentMario/gtfs-tripify/blob/f47debcc9bf2056aa607960f3cf42db5e308dcd8/gtfs_tripify/tripify.py#L1-L10
     """
-    log = logger.bind(trip_id=old.trip_id, start_date=old.start_date) #, old=old.model_dump(), new=new.model_dump())
+    log = logger.bind(trip_id=old.trip_id, trip_start_date=str(old.start_date)) #, old=old.model_dump(), new=new.model_dump())
     assert old.trip_id == new.trip_id
     assert old.start_date == new.start_date
-    assert new.past_stops == []
+    assert new.all_stops == []
 
-    if old.upcoming_stops == []:
+    if old.scheduled_stops == []:
         # degenerate
         result = new.model_copy(deep=False)
-        result.past_stops = old.past_stops
+        result.all_stops = old.all_stops
         return result
 
     if old.last_generated > new.last_generated:
@@ -130,66 +131,96 @@ def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) 
         from rich import print
         print(f"\nmerging {old.trip_id!r} on {old.start_date}")
         print(f"old:"
-              f" [red]{' '.join(stop.stop_id for stop in old.past_stops)}[/red]"
-              f" {old.location_stop_id}"
-              f" [green]{' '.join(stop.stop_id for stop in old.upcoming_stops)}[/green]")
+              f" {' '.join(stop.stop_id for stop in old.all_stops)}"
+              f" <- {old.location_stop_id}"
+              )
         print(f"new:"
-              f" [red]{' '.join(stop.stop_id for stop in new.past_stops)}[/red]"
-              f" {new.location_stop_id}"
-              f" [green]{' '.join(stop.stop_id for stop in new.upcoming_stops)}[/green]")
+              f" {' '.join(stop.stop_id for stop in new.all_stops)}"
+              f" <- {new.location_stop_id}"
+        )
 
     replace_from_stopid = None
-    if len(new.upcoming_stops) > 0:
-        replace_from_stopid = new.upcoming_stops[0].stop_id
+    if len(new.scheduled_stops) > 0:
+        replace_from_stopid = new.scheduled_stops[0].stop_id
 
     # Update the old schedule by replacing the suffix starting at the first upcoming stop.
     # Old: A, B, C, D, E
     # New: C', D', F'
     # Result: A, B, C', D', F'
-    # Old schedule contains both old past and old upcoming stops.
-    old_schedule = old.past_stops + old.upcoming_stops
-    updated_schedule = OrderedDict()
-    for stop in old_schedule:
-        if stop.stop_id == replace_from_stopid:
-            # this is the point where the new schedule diverges from the old schedule
-            break
-        updated_schedule[stop.stop_id] = stop
-    for stop in new.upcoming_stops:
-        if stop.stop_id in updated_schedule:
-            log.warning("Stop visited twice. Ignoring second visit. This will almost certainly cause issues later.", stop_id=stop.stop_id)
-        updated_schedule[stop.stop_id] = stop
+    # Old schedule contains all stops, new schedule only contains future scheduled stops.
+    old_schedule = old.all_stops
+    new_schedule = new.scheduled_stops
+    updated_schedule = []
+    opcodes = SequenceMatcher(a=[stop.stop_id for stop in old_schedule], b=[stop.stop_id for stop in new_schedule]).get_opcodes()
+    for tag, i1, i2, j1, j2 in opcodes:
+        if tag == "equal":
+            # use new arrival times etc
+            for stop in new_schedule[j1:j2]:
+                updated_schedule.append(stop)
+        elif tag == 'replace':
+            log.info("Station reroute", old_slice=' '.join(stop.stop_id for stop in old_schedule[i1:i2]), new_slice=' '.join(stop.stop_id for stop in new_schedule[j1:j2]))
+            # If the new scheduled stops doesn't include the current location, we need to add it manually
+            new_stop_ids = {stop.stop_id for stop in new_schedule[j1:j2]}
+            for stop in old_schedule[i1:i2]:
+                if stop.stop_id == new.location_stop_id and stop.stop_id not in new_stop_ids:
+                    log.warn("Refusing to reroute current location stop", stop_id=stop.stop_id)
+                    updated_schedule.append(stop)
+            for stop in new_schedule[j1:j2]:
+                updated_schedule.append(stop)
+        elif tag in ("delete"):
+            if j1 == 0:
+                # add previous stops from old schedule until the first upcoming stop in the new schedule
+                for stop in old_schedule[i1:i2]:
+                    updated_schedule.append(stop)
+            else:
+                log.info("Stations skipped", skipped_stations=' '.join(stop.stop_id for stop in old_schedule[i1:i2]))
+                # If the new scheduled stops doesn't include the current location, we need to add it manually
+                for stop in old_schedule[i1:i2]:
+                    if stop.stop_id == new.location_stop_id:
+                        updated_schedule.append(stop)
+                        log.warn("Refusing to delete current location stop", stop_id=stop.stop_id)
+        elif tag == "insert":
+            for stop in new_schedule[j1:j2]:
+                updated_schedule.append(stop)
+            log.info("Stations added to schedule", added_stations=' '.join(stop.stop_id for stop in new_schedule[j1:j2]))
+        else:
+            raise ValueError(f"Unexpected tag {tag!r} from SequenceMatcher")
 
     if len(updated_schedule) != len(old_schedule):
-        log.warning("Schedule length changed", old_schedule_length=len(old_schedule), new_schedule_length=len(updated_schedule), old_schedule=' '.join(stop.stop_id for stop in old_schedule), new_schedule=' '.join(updated_schedule.keys()))
+        log.info("Schedule length changed", old_schedule_length=len(old_schedule), new_schedule_length=len(updated_schedule), old_schedule=' '.join(stop.stop_id for stop in old_schedule), new_schedule=' '.join(stop.stop_id for stop in updated_schedule))
 
     result = new.model_copy(deep=False)
-    location_stop_id = new.location_stop_id
-    if location_stop_id is not None and location_stop_id not in updated_schedule:
-        if old.past_stops == []:
-            if new.upcoming_stops != []:
-                # the vehicle is in the depot. all stops are future stops.
-                location_stop_id = new.upcoming_stops[0].stop_id
-                log.info("vehicle has not started its schedule yet, ignoring")
-            else:
-                log.error("Location stop is not anywhere on the schedule, and there are no upcoming stops to infer it from", location_stop_id=location_stop_id, location_status=new.location_status, stop_updates=' '.join(updated_schedule.keys()))
-                raise ValueError("Location stop not anywhere on schedule, and no upcoming stops to infer it from")
-        else:
-            log.error("Location stop is not anywhere on the schedule", location_stop=location_stop_id, location_status=new.location_status, stop_updates=' '.join(updated_schedule.keys()))
-            raise ValueError("Location stop not anywhere on schedule")
+    # first_future_stop_id = new.location_stop_id
+    # stops_in_updated_schedule = {stop.stop_id for stop in updated_schedule}
+    # # what if the vehicle is in mystery land
+    # if first_future_stop_id is not None and first_future_stop_id not in stops_in_updated_schedule:
+    #     if old.all_stops == []:
+    #         if new.scheduled_stops != []:
+    #             # the vehicle is in the depot. all stops are future stops.
+    #             first_future_stop_id = new.scheduled_stops[0].stop_id
+    #             #log.info("vehicle has not started its schedule yet, ignoring")
+    #         else:
+    #             log.error("Location stop is not anywhere on the schedule, and there are no upcoming stops to infer it from", location_stop_id=first_future_stop_id, location_status=new.location_status, stop_updates=' '.join(stop.stop_id for stop in updated_schedule))
+    #             first_future_stop_id = new.scheduled_stops[0].stop_id
+    #             raise ValueError("Location stop not anywhere on schedule, and no upcoming stops to infer it from")
+    #     else:
+    #         log.error("Location stop is not anywhere on the schedule", location_stop=first_future_stop_id, location_status=new.location_status, stop_updates=' '.join(stop.stop_id for stop in updated_schedule))
+    #         first_future_stop_id = new.scheduled_stops[0].stop_id
+    #         #raise ValueError("Location stop not anywhere on schedule")
 
-    # Populate past stops
-    if location_stop_id is not None:
-        for stop in list(updated_schedule.keys()):
-            if stop == location_stop_id:
-                break
-            result.past_stops.append(updated_schedule.pop(stop))
+    # # Populate past stops
+    # if first_future_stop_id is not None:
+    #     for stop in list(updated_schedule):
+    #         if stop.stop_id == first_future_stop_id:
+    #             break
+    #         result.all_stops.append(updated_schedule.pop(0))
 
-    result.upcoming_stops = list(updated_schedule.values())
+    result.all_stops = updated_schedule
     if verbose:
         print(f"out:"
-              f" [red]{' '.join(stop.stop_id for stop in result.past_stops)}[/red]"
-              f" {result.location_stop_id}"
-              f" [green]{' '.join(stop.stop_id for stop in result.upcoming_stops)}[/green]")
+              f" {' '.join(stop.stop_id for stop in result.all_stops)}"
+              f" <- {result.location_stop_id}"
+        )
 
     #if {stop.stop_id for stop in result.past_stops} & {stop.stop_id for stop in result.upcoming_stops}:
     #    log.error("Stop appears in both past and upcoming stops", past_stops=' '.join([stop.stop_id for stop in result.past_stops]), upcoming_stops=' '.join([stop.stop_id for stop in result.upcoming_stops]))
@@ -242,7 +273,7 @@ def merge_all(
         [trip.model_dump() for trip in trips],
         schema=get_pyarrow_schema(TripUpdate, allow_losing_tz=True),
     )
-    db.sql(f"COPY (FROM trips_table) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE)", params=[str(pq_out)])
+    db.sql(f"COPY (FROM trips_table SELECT * EXCLUDE (scheduled_stops)) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE, PARQUET_VERSION v2)", params=[str(pq_out)])
     return None
     return trips
 
@@ -268,20 +299,20 @@ def to_pq(
     pq_path: Path = Path("trips_history.parquet"),
 ):
     db = duckdb.connect(db_path)
-    db.sql(f"COPY (from trips_history order by (trip_id, start_date, last_generated)) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE)", params=[str(pq_path)])
+    db.sql(f"COPY (from trips_history order by (trip_id, last_generated)) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE, PARQUET_VERSION v2)", params=[str(pq_path)])
     #db.sql(f"COPY (from trips_history order by (trip_id, start_date, last_generated)) TO ? (FORMAT 'parquet', COMPRESSION 'uncompressed', OVERWRITE)", params=[str(pq_path)])
 
-@app.command
-def compact(
-    db_in: Path = Path("trips_history.duckdb"),
-    db_out: Path = Path("trips_history_ordered.duckdb"),
-):
-    db = duckdb.connect(db_in)
-    if db_out.exists():
-        db_out.unlink()
-    db.sql(f"ATTACH '{str(db_out)}' AS db2")
-    rel = db.sql("FROM trips_history ORDER BY (trip_id, start_date, last_generated)")
-    db.sql("CREATE OR REPLACE TABLE db2.trips_history AS FROM rel")
+# @app.command
+# def compact(
+#     db_in: Path = Path("trips_history.duckdb"),
+#     db_out: Path = Path("trips_history_ordered.duckdb"),
+# ):
+#     db = duckdb.connect(db_in)
+#     if db_out.exists():
+#         db_out.unlink()
+#     db.sql(f"ATTACH '{str(db_out)}' AS db2")
+#     rel = db.sql("FROM trips_history ORDER BY (trip_id, start_date, last_generated)")
+#     db.sql("CREATE OR REPLACE TABLE db2.trips_history AS FROM rel")
 
 
 if __name__ == "__main__":

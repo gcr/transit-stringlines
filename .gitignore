@@ -11,4 +11,6 @@ wheels/
 data-archives
 *.duckdb
 *.parquet
-foo.json
+
+trips_history*
+*.vcdiff
