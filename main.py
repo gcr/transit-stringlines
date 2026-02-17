@@ -284,7 +284,10 @@ def update(
 ):
     db = duckdb.connect(db_path)
     for feed_path in tqdm(set(NYCTFeed._train_to_url.values())):
-        trips = TripUpdate.from_nyct_feed(NYCTFeed(feed_path))
+        feed = NYCTFeed(feed_path)
+        db.sql("CREATE TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
+        db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?)", params=[feed.last_generated, feed_path, feed._feed.SerializeToString()])
+        trips = TripUpdate.from_nyct_feed(feed)
         trips_table = pa.Table.from_pylist(
             [trip.model_dump() for trip in trips],
             schema=get_pyarrow_schema(TripUpdate, allow_losing_tz=True),
