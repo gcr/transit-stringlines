@@ -14,6 +14,7 @@ from cyclopts import App
 import requests
 import structlog
 
+from stringlines.store import StoreWriter
 from stringlines.proto_definitions.py import FeedHeader, FeedEntity, FeedMessage
 
 logger = structlog.get_logger(__name__)
@@ -176,36 +177,24 @@ def update(
     sleep_time: int = 30,
     max_records_per_shard: int = 1000,
 ):
-    db = duckdb.connect(":memory:")
-    db.sql("CREATE TEMPORARY TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
+    log = structlog.get_logger(__name__)
+    store = StoreWriter(out_path=out_path, max_records_per_shard=max_records_per_shard)
     while True:
-        tag = "".join(random.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=8))
-        out_fn = out_path / f"proto_{tag}.parquet"
-        log = logger.bind(tag=tag, out_fn=str(out_fn))
-        count = lambda: db.sql("SELECT COUNT(*) FROM historical_proto").fetchone()[0]
-
-        db.sql("TRUNCATE historical_proto")
-        log.info("New update shard")
-        while count() < max_records_per_shard:
+        with store.transaction():
             for feed_url in URLS:
-                log.info("Adding feed", count=count(), feed_path=feed_url)
                 res = requests.get(feed_url)
+                res.raise_for_status()
                 message_buf = res.content
                 feed_msg = FeedMessage.FromString(message_buf)
                 last_generated = datetime.datetime.fromtimestamp(feed_msg.header.timestamp)
 
-                res.raise_for_status()
-                db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?)", params=[last_generated, feed_url, res.content])
-
-            log.info("Writing shard to disk", count=count())
-            db.sql("""
-            COPY historical_proto TO ? (
-                FORMAT PARQUET,
-                COMPRESSION zstd,
-                COMPRESSION_LEVEL 14
-            )
-            """, params=[str(out_fn)])
-            sleep(sleep_time)
+                store.write(
+                    url=feed_url,
+                    last_generated=last_generated,
+                    message_data=message_buf,
+                )
+                log.info("Fetched feed", url=feed_url, last_generated=str(last_generated))
+        sleep(sleep_time)
 
 
 if __name__ == "__main__":
