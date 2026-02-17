@@ -1,5 +1,7 @@
 #!/usr/bin/env -S uv run
 
+from time import sleep
+import random
 from collections import OrderedDict
 import datetime
 from difflib import SequenceMatcher
@@ -9,97 +11,16 @@ from typing import Literal
 import duckdb
 import pyarrow as pa
 from cyclopts import App
-from nyct_gtfs import NYCTFeed, Trip
-from pydantic import BaseModel
-from pydantic_to_pyarrow import get_pyarrow_schema
-from tqdm.rich import tqdm
+import requests
 import structlog
+
+from stringlines.stringlines_protobufs.py import FeedHeader, FeedEntity, FeedMessage
 
 logger = structlog.get_logger(__name__)
 app = App()
 
 
-class StopTimeEvent(BaseModel):
-    delay: int | None
-    time: datetime.datetime
-    uncertainty: int | None
-
-
-class StopUpdate(BaseModel):
-    stop_id: str
-    arrival: StopTimeEvent | None
-    departure: StopTimeEvent | None
-
-    actual_track: str | None
-    scheduled_track: str | None
-
-
-class TripUpdate(BaseModel):
-    start_date: datetime.date
-    trip_id: str
-    route_id: str
-    nyc_train_id: str | None
-
-    current_stop_sequence_index: int | None
-
-    last_generated: datetime.datetime
-    last_position_update: datetime.datetime | None
-
-    location_stop_id: str | None
-    location_status: Literal["INCOMING_AT", "STOPPED_AT", "IN_TRANSIT_TO"] | None
-
-    all_stops: list[StopUpdate]
-    "The train has departed these stations."
-    scheduled_stops: list[StopUpdate]
-    "The train has not yet departed these stations. (Could be sitting at the first one if location_status is STOPPED_AT)"
-
-    @classmethod
-    def from_nyct_feed(cls, feed: NYCTFeed) -> list["TripUpdate"]:
-        result = []
-        trip: Trip
-        for trip in feed.trips:
-            upcoming_stops = []
-            for stop_time in trip.stop_time_updates:
-                arrival = None
-                if stop_time.arrival is not None:
-                    arrival = StopTimeEvent(
-                        delay=stop_time._stop_time_update.arrival.delay,
-                        time=stop_time.arrival,
-                        uncertainty=stop_time._stop_time_update.arrival.uncertainty,
-                    )
-                departure = None
-                if stop_time.departure is not None:
-                    departure = StopTimeEvent(
-                        delay=stop_time._stop_time_update.departure.delay,
-                        time=stop_time.departure,
-                        uncertainty=stop_time._stop_time_update.departure.uncertainty,
-                    )
-                upcoming_stops.append(
-                    StopUpdate(
-                        stop_id=stop_time.stop_id,
-                        arrival=arrival,
-                        departure=departure,
-                        actual_track=stop_time.actual_track,
-                        scheduled_track=stop_time.scheduled_track,
-                    )
-                )
-            tripupdate = TripUpdate(
-                start_date=trip.start_date,
-                trip_id=trip.trip_id,
-                route_id=trip.route_id,
-                nyc_train_id=trip.nyc_train_id,
-                current_stop_sequence_index=trip.current_stop_sequence_index,
-                last_generated=feed.last_generated,
-                last_position_update=trip.last_position_update,
-                location_stop_id=trip.location,
-                location_status=trip.location_status,
-                all_stops=[],
-                scheduled_stops=upcoming_stops,
-            )
-            result.append(tripupdate)
-        return result
-
-
+'''
 def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) -> TripUpdate:
     """
     Add historic trip information from `old` into `new`, returning a shallow copy of `new`.
@@ -236,86 +157,55 @@ def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) 
 
     # TODO check: does the same stop ID appear multiple times ?
     # TODO: what to do when
+'''
 
-
-@app.command
-def merge(
-    start_date: str,
-    trip_id: str,
-    db_path: Path = Path("trips_history.duckdb"),
-    verbose: bool = False,
-):
-    db = duckdb.connect(db_path)
-    trip_updates = db.sql("SELECT * FROM trips_history WHERE trip_id = ? AND start_date = ? ORDER BY (last_generated, last_position_update)", params=[trip_id, start_date])
-    trip_updates = trip_updates.fetch_arrow_table().to_pylist()
-    if len(trip_updates) < 1:
-        raise ValueError(f"No trip updates found for trip_id={trip_id!r} and start_date={start_date!r}")
-    merged = TripUpdate.model_validate(trip_updates[0])
-    for new_record in trip_updates[1:]:
-        new_record = TripUpdate.model_validate(new_record)
-        merged = merge_trip_updates(merged, new_record, verbose=verbose)
-    return merged
-
-@app.command
-def merge_all(
-    db_path: Path = Path("trips_history.duckdb"),
-    pq_out: Path = Path("trips_history_current.parquet"),
-    verbose: bool = False,
-):
-    db = duckdb.connect(db_path)
-    groups = db.sql("SELECT start_date, trip_id FROM trips_history GROUP BY *").fetchall()
-    trips = [
-        merge(start_date=str(start_date), trip_id=trip_id, db_path=db_path, verbose=verbose)
-        for start_date, trip_id in tqdm(groups)
-    ]
-
-    trips_table = pa.Table.from_pylist(
-        [trip.model_dump() for trip in trips],
-        schema=get_pyarrow_schema(TripUpdate, allow_losing_tz=True),
-    )
-    db.sql(f"COPY (FROM trips_table SELECT * EXCLUDE (scheduled_stops)) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE, PARQUET_VERSION v2)", params=[str(pq_out)])
-    return None
-    return trips
-
+URLS = {
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw",
+    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si",
+}
 
 @app.command
 def update(
-    db_path: Path = Path("trips_history.duckdb"),
+    out_path: Path = Path('data-archives/'),
+    sleep_time: int = 30,
+    max_records_per_shard: int = 1000,
 ):
-    db = duckdb.connect(db_path)
-    for feed_path in tqdm(set(NYCTFeed._train_to_url.values())):
-        feed = NYCTFeed(feed_path)
-        db.sql("CREATE TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
-        db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?)", params=[feed.last_generated, feed_path, feed._feed.SerializeToString()])
-        trips = TripUpdate.from_nyct_feed(feed)
-        trips_table = pa.Table.from_pylist(
-            [trip.model_dump() for trip in trips],
-            schema=get_pyarrow_schema(TripUpdate, allow_losing_tz=True),
-        )
-        db.sql("CREATE TABLE IF NOT EXISTS trips_history AS FROM trips_table WITH NO DATA")
-        db.sql("INSERT INTO trips_history BY NAME FROM trips_table")
+    db = duckdb.connect(":memory:")
+    db.sql("CREATE TEMPORARY TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
+    while True:
+        tag = "".join(random.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=8))
+        out_fn = out_path / f"proto_{tag}.parquet"
+        log = logger.bind(tag=tag, out_fn=str(out_fn))
+        count = lambda: db.sql("SELECT COUNT(*) FROM historical_proto").fetchone()[0]
 
+        db.sql("TRUNCATE historical_proto")
+        log.info("New update shard")
+        while count() < max_records_per_shard:
+            for feed_url in URLS:
+                log.info("Adding feed", count=count(), feed_path=feed_url)
+                res = requests.get(feed_url)
+                message_buf = res.content
+                feed_msg = FeedMessage.FromString(message_buf)
+                last_generated = datetime.datetime.fromtimestamp(feed_msg.header.timestamp)
 
-@app.command
-def to_pq(
-    db_path: Path = Path("trips_history.duckdb"),
-    pq_path: Path = Path("trips_history.parquet"),
-):
-    db = duckdb.connect(db_path)
-    db.sql(f"COPY (from trips_history order by (trip_id, last_generated)) TO ? (FORMAT 'parquet', COMPRESSION 'zstd', COMPRESSION_LEVEL 15, OVERWRITE, PARQUET_VERSION v2)", params=[str(pq_path)])
-    #db.sql(f"COPY (from trips_history order by (trip_id, start_date, last_generated)) TO ? (FORMAT 'parquet', COMPRESSION 'uncompressed', OVERWRITE)", params=[str(pq_path)])
+                res.raise_for_status()
+                db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?)", params=[last_generated, feed_url, res.content])
 
-# @app.command
-# def compact(
-#     db_in: Path = Path("trips_history.duckdb"),
-#     db_out: Path = Path("trips_history_ordered.duckdb"),
-# ):
-#     db = duckdb.connect(db_in)
-#     if db_out.exists():
-#         db_out.unlink()
-#     db.sql(f"ATTACH '{str(db_out)}' AS db2")
-#     rel = db.sql("FROM trips_history ORDER BY (trip_id, start_date, last_generated)")
-#     db.sql("CREATE OR REPLACE TABLE db2.trips_history AS FROM rel")
+            log.info("Writing shard to disk", count=count())
+            db.sql("""
+            COPY historical_proto TO ? (
+                FORMAT PARQUET,
+                COMPRESSION zstd,
+                COMPRESSION_LEVEL 14
+            )
+            """, params=[str(out_fn)])
+            sleep(sleep_time)
 
 
 if __name__ == "__main__":
