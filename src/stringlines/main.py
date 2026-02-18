@@ -175,7 +175,7 @@ URLS = {
 def update(
     out_path: Path = Path('data-archives/'),
     sleep_time: int = 30,
-    max_records_per_shard: int = 1000,
+    max_records_per_shard: int = 4096,
 ):
     log = structlog.get_logger(__name__)
     store = StoreWriter(out_path=out_path, max_records_per_shard=max_records_per_shard)
