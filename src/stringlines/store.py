@@ -1,11 +1,42 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from contextlib import contextmanager
 import datetime
 import random
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import structlog
+
+from stringlines.proto_definitions.py import FeedMessage
+
+@dataclass
+class StoreReader:
+    in_path: Path
+
+    _db: duckdb.DuckDBPyConnection = field(default_factory=duckdb.connect)
+
+    def __post_init__(self):
+        self.in_path = Path(self.in_path)
+
+    def _relation(self):
+        return self._db.read_parquet(str(self.in_path / '*.parquet')).select("FeedMessage_proto")
+
+    def __len__(self):
+        return len(self._relation())
+
+    def __iter__(self):
+        rel = self._relation()
+        feed_msg = FeedMessage()
+        while row := rel.fetchone():
+            msg, = row
+            feed_msg.ParseFromString(msg)
+            yield feed_msg
+
+if __name__ == "__main__":
+    reader = StoreReader(in_path=Path('data-archives/'))
+    for msg in reader:
+        pass #print(msg.header.timestamp)
 
 @dataclass
 class StoreWriter:
@@ -15,24 +46,20 @@ class StoreWriter:
 
     _uuid: str|None = None
     _datestamp: str|None = None
-    _db: duckdb.DuckDBPyConnection|None = None
-    _log: structlog.BoundLogger|None = None
+    _db: Any = field(default_factory=duckdb.connect)
+    _log: Any = field(default_factory=lambda: structlog.get_logger(__name__))
     _in_transaction: bool = False
 
     def _start_new_shard(self):
         self.out_path.mkdir(parents=True, exist_ok=True)
         self._uuid = "".join(random.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=self.uuid_length))
         self._datestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        if self._db is None:
-            self._db = duckdb.connect(":memory:")
         self._db.sql("CREATE TEMPORARY TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
         self._db.sql("TRUNCATE historical_proto")
         self.log.info("New update shard")
 
     @property
     def log(self):
-        if self._log is None:
-            self._log = structlog.get_logger(__name__)
         return self._log.bind(current_shard_path=str(self.out_file))
 
     @property
@@ -41,8 +68,7 @@ class StoreWriter:
             self._start_new_shard()
         return self.out_path / f"proto-{self._datestamp}-{self._uuid}.parquet"
 
-    @property
-    def record_count(self):
+    def __len__(self):
         if self._db is None:
             self._start_new_shard()
         return self._db.sql("SELECT COUNT(*) FROM historical_proto").fetchone()[0]
@@ -68,6 +94,6 @@ class StoreWriter:
                     COMPRESSION_LEVEL 14
                 )
                 """, params=[str(self.out_file)])
-            self.log.info("Wrote shard to disk", record_count=self.record_count)
-        if self.record_count >= self.max_records_per_shard:
+            self.log.info("Wrote shard to disk", record_count=len(self))
+        if len(self) >= self.max_records_per_shard:
             self._start_new_shard()
