@@ -14,3 +14,6 @@ data-archives
 
 trips_history*
 *.vcdiff
+
+# vim files
+*.sw*

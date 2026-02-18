@@ -15,7 +15,7 @@ NYCT_STOP_TIME_UPDATE_FIELD_NUMBER: _ClassVar[int]
 nyct_stop_time_update: _descriptor.FieldDescriptor
 
 class TripReplacementPeriod(_message.Message):
-    __slots__ = ()
+    __slots__ = ("route_id", "replacement_period")
     ROUTE_ID_FIELD_NUMBER: _ClassVar[int]
     REPLACEMENT_PERIOD_FIELD_NUMBER: _ClassVar[int]
     route_id: str
@@ -23,7 +23,7 @@ class TripReplacementPeriod(_message.Message):
     def __init__(self, route_id: _Optional[str] = ..., replacement_period: _Optional[_Union[_gtfs_realtime_pb2.TimeRange, _Mapping]] = ...) -> None: ...
 
 class NyctFeedHeader(_message.Message):
-    __slots__ = ()
+    __slots__ = ("nyct_subway_version", "trip_replacement_period")
     NYCT_SUBWAY_VERSION_FIELD_NUMBER: _ClassVar[int]
     TRIP_REPLACEMENT_PERIOD_FIELD_NUMBER: _ClassVar[int]
     nyct_subway_version: str
@@ -31,7 +31,7 @@ class NyctFeedHeader(_message.Message):
     def __init__(self, nyct_subway_version: _Optional[str] = ..., trip_replacement_period: _Optional[_Iterable[_Union[TripReplacementPeriod, _Mapping]]] = ...) -> None: ...
 
 class NyctTripDescriptor(_message.Message):
-    __slots__ = ()
+    __slots__ = ("train_id", "is_assigned", "direction")
     class Direction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         NORTH: _ClassVar[NyctTripDescriptor.Direction]
@@ -48,10 +48,10 @@ class NyctTripDescriptor(_message.Message):
     train_id: str
     is_assigned: bool
     direction: NyctTripDescriptor.Direction
-    def __init__(self, train_id: _Optional[str] = ..., is_assigned: _Optional[bool] = ..., direction: _Optional[_Union[NyctTripDescriptor.Direction, str]] = ...) -> None: ...
+    def __init__(self, train_id: _Optional[str] = ..., is_assigned: bool = ..., direction: _Optional[_Union[NyctTripDescriptor.Direction, str]] = ...) -> None: ...
 
 class NyctStopTimeUpdate(_message.Message):
-    __slots__ = ()
+    __slots__ = ("scheduled_track", "actual_track")
     SCHEDULED_TRACK_FIELD_NUMBER: _ClassVar[int]
     ACTUAL_TRACK_FIELD_NUMBER: _ClassVar[int]
     scheduled_track: str

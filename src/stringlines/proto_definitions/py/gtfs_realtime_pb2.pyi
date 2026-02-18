@@ -9,7 +9,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class FeedMessage(_message.Message):
-    __slots__ = ()
+    __slots__ = ("header", "entity")
     Extensions: _python_message._ExtensionDict
     HEADER_FIELD_NUMBER: _ClassVar[int]
     ENTITY_FIELD_NUMBER: _ClassVar[int]
@@ -18,7 +18,7 @@ class FeedMessage(_message.Message):
     def __init__(self, header: _Optional[_Union[FeedHeader, _Mapping]] = ..., entity: _Optional[_Iterable[_Union[FeedEntity, _Mapping]]] = ...) -> None: ...
 
 class FeedHeader(_message.Message):
-    __slots__ = ()
+    __slots__ = ("gtfs_realtime_version", "incrementality", "timestamp")
     Extensions: _python_message._ExtensionDict
     class Incrementality(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
@@ -35,7 +35,7 @@ class FeedHeader(_message.Message):
     def __init__(self, gtfs_realtime_version: _Optional[str] = ..., incrementality: _Optional[_Union[FeedHeader.Incrementality, str]] = ..., timestamp: _Optional[int] = ...) -> None: ...
 
 class FeedEntity(_message.Message):
-    __slots__ = ()
+    __slots__ = ("id", "is_deleted", "trip_update", "vehicle", "alert")
     Extensions: _python_message._ExtensionDict
     ID_FIELD_NUMBER: _ClassVar[int]
     IS_DELETED_FIELD_NUMBER: _ClassVar[int]
@@ -47,13 +47,13 @@ class FeedEntity(_message.Message):
     trip_update: TripUpdate
     vehicle: VehiclePosition
     alert: Alert
-    def __init__(self, id: _Optional[str] = ..., is_deleted: _Optional[bool] = ..., trip_update: _Optional[_Union[TripUpdate, _Mapping]] = ..., vehicle: _Optional[_Union[VehiclePosition, _Mapping]] = ..., alert: _Optional[_Union[Alert, _Mapping]] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., is_deleted: bool = ..., trip_update: _Optional[_Union[TripUpdate, _Mapping]] = ..., vehicle: _Optional[_Union[VehiclePosition, _Mapping]] = ..., alert: _Optional[_Union[Alert, _Mapping]] = ...) -> None: ...
 
 class TripUpdate(_message.Message):
-    __slots__ = ()
+    __slots__ = ("trip", "vehicle", "stop_time_update", "timestamp", "delay")
     Extensions: _python_message._ExtensionDict
     class StopTimeEvent(_message.Message):
-        __slots__ = ()
+        __slots__ = ("delay", "time", "uncertainty")
         Extensions: _python_message._ExtensionDict
         DELAY_FIELD_NUMBER: _ClassVar[int]
         TIME_FIELD_NUMBER: _ClassVar[int]
@@ -63,7 +63,7 @@ class TripUpdate(_message.Message):
         uncertainty: int
         def __init__(self, delay: _Optional[int] = ..., time: _Optional[int] = ..., uncertainty: _Optional[int] = ...) -> None: ...
     class StopTimeUpdate(_message.Message):
-        __slots__ = ()
+        __slots__ = ("stop_sequence", "stop_id", "arrival", "departure", "schedule_relationship")
         Extensions: _python_message._ExtensionDict
         class ScheduleRelationship(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
             __slots__ = ()
@@ -97,7 +97,7 @@ class TripUpdate(_message.Message):
     def __init__(self, trip: _Optional[_Union[TripDescriptor, _Mapping]] = ..., vehicle: _Optional[_Union[VehicleDescriptor, _Mapping]] = ..., stop_time_update: _Optional[_Iterable[_Union[TripUpdate.StopTimeUpdate, _Mapping]]] = ..., timestamp: _Optional[int] = ..., delay: _Optional[int] = ...) -> None: ...
 
 class VehiclePosition(_message.Message):
-    __slots__ = ()
+    __slots__ = ("trip", "vehicle", "position", "current_stop_sequence", "stop_id", "current_status", "timestamp", "congestion_level", "occupancy_status")
     Extensions: _python_message._ExtensionDict
     class VehicleStopStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
@@ -156,7 +156,7 @@ class VehiclePosition(_message.Message):
     def __init__(self, trip: _Optional[_Union[TripDescriptor, _Mapping]] = ..., vehicle: _Optional[_Union[VehicleDescriptor, _Mapping]] = ..., position: _Optional[_Union[Position, _Mapping]] = ..., current_stop_sequence: _Optional[int] = ..., stop_id: _Optional[str] = ..., current_status: _Optional[_Union[VehiclePosition.VehicleStopStatus, str]] = ..., timestamp: _Optional[int] = ..., congestion_level: _Optional[_Union[VehiclePosition.CongestionLevel, str]] = ..., occupancy_status: _Optional[_Union[VehiclePosition.OccupancyStatus, str]] = ...) -> None: ...
 
 class Alert(_message.Message):
-    __slots__ = ()
+    __slots__ = ("active_period", "informed_entity", "cause", "effect", "url", "header_text", "description_text")
     Extensions: _python_message._ExtensionDict
     class Cause(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
@@ -221,7 +221,7 @@ class Alert(_message.Message):
     def __init__(self, active_period: _Optional[_Iterable[_Union[TimeRange, _Mapping]]] = ..., informed_entity: _Optional[_Iterable[_Union[EntitySelector, _Mapping]]] = ..., cause: _Optional[_Union[Alert.Cause, str]] = ..., effect: _Optional[_Union[Alert.Effect, str]] = ..., url: _Optional[_Union[TranslatedString, _Mapping]] = ..., header_text: _Optional[_Union[TranslatedString, _Mapping]] = ..., description_text: _Optional[_Union[TranslatedString, _Mapping]] = ...) -> None: ...
 
 class TimeRange(_message.Message):
-    __slots__ = ()
+    __slots__ = ("start", "end")
     Extensions: _python_message._ExtensionDict
     START_FIELD_NUMBER: _ClassVar[int]
     END_FIELD_NUMBER: _ClassVar[int]
@@ -230,7 +230,7 @@ class TimeRange(_message.Message):
     def __init__(self, start: _Optional[int] = ..., end: _Optional[int] = ...) -> None: ...
 
 class Position(_message.Message):
-    __slots__ = ()
+    __slots__ = ("latitude", "longitude", "bearing", "odometer", "speed")
     Extensions: _python_message._ExtensionDict
     LATITUDE_FIELD_NUMBER: _ClassVar[int]
     LONGITUDE_FIELD_NUMBER: _ClassVar[int]
@@ -245,7 +245,7 @@ class Position(_message.Message):
     def __init__(self, latitude: _Optional[float] = ..., longitude: _Optional[float] = ..., bearing: _Optional[float] = ..., odometer: _Optional[float] = ..., speed: _Optional[float] = ...) -> None: ...
 
 class TripDescriptor(_message.Message):
-    __slots__ = ()
+    __slots__ = ("trip_id", "route_id", "direction_id", "start_time", "start_date", "schedule_relationship")
     Extensions: _python_message._ExtensionDict
     class ScheduleRelationship(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
@@ -272,7 +272,7 @@ class TripDescriptor(_message.Message):
     def __init__(self, trip_id: _Optional[str] = ..., route_id: _Optional[str] = ..., direction_id: _Optional[int] = ..., start_time: _Optional[str] = ..., start_date: _Optional[str] = ..., schedule_relationship: _Optional[_Union[TripDescriptor.ScheduleRelationship, str]] = ...) -> None: ...
 
 class VehicleDescriptor(_message.Message):
-    __slots__ = ()
+    __slots__ = ("id", "label", "license_plate")
     Extensions: _python_message._ExtensionDict
     ID_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
@@ -283,7 +283,7 @@ class VehicleDescriptor(_message.Message):
     def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., license_plate: _Optional[str] = ...) -> None: ...
 
 class EntitySelector(_message.Message):
-    __slots__ = ()
+    __slots__ = ("agency_id", "route_id", "route_type", "trip", "stop_id")
     Extensions: _python_message._ExtensionDict
     AGENCY_ID_FIELD_NUMBER: _ClassVar[int]
     ROUTE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -298,10 +298,10 @@ class EntitySelector(_message.Message):
     def __init__(self, agency_id: _Optional[str] = ..., route_id: _Optional[str] = ..., route_type: _Optional[int] = ..., trip: _Optional[_Union[TripDescriptor, _Mapping]] = ..., stop_id: _Optional[str] = ...) -> None: ...
 
 class TranslatedString(_message.Message):
-    __slots__ = ()
+    __slots__ = ("translation",)
     Extensions: _python_message._ExtensionDict
     class Translation(_message.Message):
-        __slots__ = ()
+        __slots__ = ("text", "language")
         Extensions: _python_message._ExtensionDict
         TEXT_FIELD_NUMBER: _ClassVar[int]
         LANGUAGE_FIELD_NUMBER: _ClassVar[int]

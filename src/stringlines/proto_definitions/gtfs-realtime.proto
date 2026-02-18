@@ -327,7 +327,7 @@ message VehiclePosition {
     RUNNING_SMOOTHLY = 1;
     STOP_AND_GO = 2;
     CONGESTION = 3;
-    SEVERE_CONGESTION = 4;  // People leaving their cars.
+    SEVERE_CONGESTION = 4; // People leaving their cars.
   }
   optional CongestionLevel congestion_level = 6;
 
@@ -386,10 +386,10 @@ message Alert {
   // Cause of this alert.
   enum Cause {
     UNKNOWN_CAUSE = 1;
-    OTHER_CAUSE = 2;  // Not machine-representable.
+    OTHER_CAUSE = 2; // Not machine-representable.
     TECHNICAL_PROBLEM = 3;
-    STRIKE = 4;         // Public transit agency employees stopped working.
-    DEMONSTRATION = 5;  // People are blocking the streets.
+    STRIKE = 4; // Public transit agency employees stopped working.
+    DEMONSTRATION = 5; // People are blocking the streets.
     ACCIDENT = 6;
     HOLIDAY = 7;
     WEATHER = 8;
