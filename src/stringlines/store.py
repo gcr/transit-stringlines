@@ -79,7 +79,6 @@ class StoreWriter:
 
     @contextmanager
     def transaction(self):
-        self._start_new_shard()
         self._in_transaction = True
         try:
             yield
