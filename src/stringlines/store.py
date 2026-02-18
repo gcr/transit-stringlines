@@ -46,9 +46,13 @@ class StoreWriter:
 
     _uuid: str|None = None
     _datestamp: str|None = None
-    _db: Any = field(default_factory=duckdb.connect)
+    _db: Any = field(default_factory=lambda: duckdb.connect(":memory:"))
     _log: Any = field(default_factory=lambda: structlog.get_logger(__name__))
     _in_transaction: bool = False
+
+    def __post_init__(self):
+        self.out_path = Path(self.out_path)
+        self._start_new_shard()
 
     def _start_new_shard(self):
         self.out_path.mkdir(parents=True, exist_ok=True)
@@ -64,13 +68,9 @@ class StoreWriter:
 
     @property
     def out_file(self):
-        if self._datestamp is None or self._uuid is None:
-            self._start_new_shard()
         return self.out_path / f"proto-{self._datestamp}-{self._uuid}.parquet"
 
     def __len__(self):
-        if self._db is None:
-            self._start_new_shard()
         return self._db.sql("SELECT COUNT(*) FROM historical_proto").fetchone()[0]
 
     def write(self, url: str, last_generated: datetime.datetime, message_data: bytes):
@@ -79,8 +79,7 @@ class StoreWriter:
 
     @contextmanager
     def transaction(self):
-        if self._db is None:
-            self._start_new_shard()
+        self._start_new_shard()
         self._in_transaction = True
         try:
             yield
