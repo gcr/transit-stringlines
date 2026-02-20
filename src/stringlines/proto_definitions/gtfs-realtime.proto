@@ -220,8 +220,7 @@ message TripUpdate {
       // Neither arrival nor departure should be supplied.
       NO_DATA = 2;
     }
-    optional ScheduleRelationship schedule_relationship = 5
-        [default = SCHEDULED];
+    optional ScheduleRelationship schedule_relationship = 5 [default = SCHEDULED];
 
     // The extensions namespace allows 3rd-party developers to extend the
     // GTFS Realtime Specification in order to add and evaluate new features

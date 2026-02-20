@@ -2,9 +2,10 @@
 // NYCT Subway extensions for the GTFS-realtime protocol.
 //
 syntax = "proto2";
-option java_package = "com.google.transit.realtime";
 
 import "gtfs-realtime.proto";
+
+option java_package = "com.google.transit.realtime";
 
 message TripReplacementPeriod {
   // The replacement period is for this route
@@ -31,7 +32,7 @@ message NyctFeedHeader {
 }
 
 extend transit_realtime.FeedHeader {
- optional NyctFeedHeader nyct_feed_header = 1001;
+  optional NyctFeedHeader nyct_feed_header = 1001;
 }
 
 // NYCT Subway extensions for the trip descriptor
