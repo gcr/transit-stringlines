@@ -60,7 +60,7 @@ class StoreWriter:
         self.out_path.mkdir(parents=True, exist_ok=True)
         self._uuid = "".join(random.choices("abcdefghijklmnopqrstuvwxyz0123456789", k=self.uuid_length))
         self._datestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        self._db.sql("CREATE TEMPORARY TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, FeedMessage_proto BLOB)")
+        self._db.sql("CREATE TEMPORARY TABLE IF NOT EXISTS historical_proto (fetched_on TIMESTAMP, last_generated TIMESTAMP, url TEXT, agency_ns TEXT, FeedMessage_proto BLOB)")
         self._db.sql("TRUNCATE historical_proto")
         self.log.info("New update shard")
 
@@ -75,9 +75,9 @@ class StoreWriter:
     def __len__(self):
         return self._db.sql("SELECT COUNT(*) FROM historical_proto").fetchone()[0]
 
-    def write(self, url: str, last_generated: datetime.datetime, message_data: bytes):
+    def write(self, url: str, agency_ns: str, last_generated: datetime.datetime, message_data: bytes):
         assert self._in_transaction, "Writes must be done within a transaction context"
-        self._db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?)", params=[last_generated, url, message_data])
+        self._db.sql("INSERT INTO historical_proto VALUES (now(), ?, ?, ?, ?)", params=[last_generated, url, agency_ns, message_data])
 
     @contextmanager
     def transaction(self):

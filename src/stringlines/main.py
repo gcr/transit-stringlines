@@ -1,12 +1,13 @@
 #!/usr/bin/env -S uv run
 
+from dataclasses import dataclass
 from time import sleep
 import random
 from collections import OrderedDict
 import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 
 import duckdb
 import pyarrow as pa
@@ -160,16 +161,54 @@ def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) 
     # TODO: what to do when
 '''
 
-URLS = {
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw",
-    "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si",
-}
+@dataclass
+class GTFSRTAgencyConfig:
+    agency_ns: str
+    feed_url: str
+    http_method: Literal["GET", "POST"] = "GET"
+    extra_request_args: dict | None = None
+
+
+GTFSRT_CONFIGS = [
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw",
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="njt_testraildata",
+        feed_url="https://testraildata.njtransit.com/api/GTFSRT/getTripUpdates",
+        http_method="POST",
+        extra_request_args={"data": {"token": Path(".njt_token").read_text().strip()}},
+    ),
+    GTFSRTAgencyConfig(
+        agency_ns="nyct",
+        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si",
+    ),
+]
 
 @app.command
 def update(
@@ -181,19 +220,25 @@ def update(
     store = StoreWriter(out_path=out_path, max_records_per_shard=max_records_per_shard)
     while True:
         with store.transaction():
-            for feed_url in URLS:
-                res = requests.get(feed_url)
-                res.raise_for_status()
+            for gtfsrt_config in GTFSRT_CONFIGS:
+                log = log.bind(agency_ns=gtfsrt_config.agency_ns, feed_url=gtfsrt_config.feed_url)
+                try:
+                    res = requests.request(method=gtfsrt_config.http_method, url=gtfsrt_config.feed_url, **(gtfsrt_config.extra_request_args or {}))
+                    res.raise_for_status()
+                except Exception as e:
+                    log.error("Failed to fetch feed", error=str(e))
+                    continue
                 message_buf = res.content
                 feed_msg = FeedMessage.FromString(message_buf)
                 last_generated = datetime.datetime.fromtimestamp(feed_msg.header.timestamp)
 
                 store.write(
-                    url=feed_url,
+                    url=gtfsrt_config.feed_url,
                     last_generated=last_generated,
+                    agency_ns=gtfsrt_config.agency_ns,
                     message_data=message_buf,
                 )
-                log.info("Fetched feed", url=feed_url, last_generated=str(last_generated))
+                log.info("Fetched feed",  last_generated=str(last_generated))
         sleep(sleep_time)
 
 
