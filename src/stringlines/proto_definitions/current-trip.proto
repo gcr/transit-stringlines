@@ -1,0 +1,58 @@
+//
+// Information for the current trip
+//
+syntax = "proto2";
+option java_package = "com.google.transit.realtime";
+
+import "gtfs-realtime.proto";
+
+message TransitFilter {
+    optional transit_realtime.TimeRange filter_time = 1;
+    // stop_ID or maybe stop_subsequences
+    // route_id
+    // agency_id
+    // trip_id
+    // direction?
+}
+
+// The full state of all current subway lines
+message PublicTransitStatus {
+    // The timestamp this status was generated
+    optional uint64 timestamp = 1;
+
+    // Filter that was applied to generate this status. If not set, the status is for all trips.
+    optional TransitFilter filter = 2;
+
+    map<string, CurrentTrip> current_trips = 3;
+
+    extensions 1000 to 1999;
+}
+
+
+
+// A single trip that contains its full schedule, including stops from the past.
+message CurrentTrip {
+
+    // A globally unique key, identifying a
+    // certain trip from a certain agency
+    // at a certain time. For most agencies,
+    // this will be the agency ID, trip start date,
+    // and trip ID all concatenated together.
+    optional string key = 1;
+
+    // Agency identifier, eg. MTASubway or NJT
+    optional string agency_ns = 2;
+
+    // The GTFS-realtime feed generation timestamp of the most recently observed feed mentioning this trip.
+    optional uint64 fetch_timestamp = 3;
+
+    // The most currently observed state of the trip. Will contain:
+    // - A populated TripUpdate, containing all past and future stops
+    // - A populated VehicleDescriptor
+    // - A populated VehiclePosition
+    optional transit_realtime.TripUpdate full_trip = 4;
+    optional transit_realtime.VehicleDescriptor vehicle = 5;
+    optional transit_realtime.VehiclePosition vehicle_position = 6;
+
+    extensions 1000 to 1999;
+}
