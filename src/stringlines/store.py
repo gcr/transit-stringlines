@@ -20,18 +20,20 @@ class StoreReader:
         self.in_path = Path(self.in_path)
 
     def _relation(self):
-        return self._db.read_parquet(str(self.in_path / '*.parquet')).select("FeedMessage_proto")
+        return (self._db.read_parquet(str(self.in_path / '*.parquet'))
+                .sort(duckdb.ColumnExpression("last_generated"))
+                .select("FeedMessage_proto"))
 
     def __len__(self):
         return len(self._relation())
 
     def __iter__(self):
         rel = self._relation()
-        feed_msg = FeedMessage()
+        #feed_msg = FeedMessage()
         while row := rel.fetchone():
             msg, = row
-            feed_msg.ParseFromString(msg)
-            yield feed_msg
+            #feed_msg.ParseFromString(msg)
+            yield FeedMessage.FromString(msg)
 
 if __name__ == "__main__":
     reader = StoreReader(in_path=Path('data-archives/'))
