@@ -85,13 +85,15 @@ def update_current(
         n_feed_messages_parsed = 0
     prev_n_trips = len(trips)
     feed_messages = list(store.trips(
-        generated_after=timestamp,
-        offset=n_feed_messages_parsed,
-        limit=max_trips,
+        parse_messages=False,
     ))
+    feed_messages = feed_messages[n_feed_messages_parsed:]
+    if max_trips is not None:
+        feed_messages = feed_messages[:max_trips]
     for feed_msg, url in tqdm(feed_messages, desc="Parsing feed messages", unit="FeedMessage protos"):
         if "api-endpoint.mta.info" in url:
             n_feed_messages_parsed += 1
+            feed_msg = FeedMessage.FromString(feed_msg)
             for trip in agency_feed_parser.parse_trips([feed_msg]):
                 trips[trip.key] = agency_feed_parser.merge(trips.get(trip.key), trip, ignore_older=True)
     status = PublicTransitStatus()

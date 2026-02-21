@@ -20,31 +20,26 @@ class StoreReader:
     def __post_init__(self):
         self.in_path = Path(self.in_path)
 
-    def _relation(self, *, fetched_after: datetime.datetime | None = None, generated_after: datetime.datetime | None = None, offset: int | None = None, limit: int | None = None):
+    def _relation(self):
         relation = (
             self._db.read_parquet(str(self.in_path / "*.parquet"))
             .sort(duckdb.ColumnExpression("last_generated"))
         )
-        if fetched_after is not None:
-            relation = relation.filter(duckdb.ColumnExpression("fetched_on") >= fetched_after)
-        if generated_after is not None:
-            relation = relation.filter(duckdb.ColumnExpression("last_generated") >= generated_after)
         relation = relation.select("FeedMessage_proto", "url")
-        if limit is None:
-            limit = len(relation) + 1
-        relation = relation.limit(n=limit, offset=offset)
         return relation
 
     def __len__(self):
         return len(self._relation())
 
-    def trips(self, *, fetched_after: datetime.datetime | None = None, generated_after: datetime.datetime | None = None, offset: int | None = None, limit: int | None = None):
-        rel = self._relation(fetched_after=fetched_after, generated_after=generated_after, offset=offset, limit=limit)
-        # feed_msg = FeedMessage()
+    def trips(self, *, parse_messages: bool = True):
+        rel = self._relation()
         while row := rel.fetchone():
             msg, url = row
             # feed_msg.ParseFromString(msg)
-            yield FeedMessage.FromString(msg), url
+            if parse_messages:
+                yield FeedMessage.FromString(msg), url
+            else:
+                yield msg, url
 
     def __iter__(self):
         yield from self.trips()
