@@ -15,7 +15,7 @@ from cyclopts import App
 import requests
 import structlog
 
-from stringlines.store import StoreWriter
+from stringlines.feed_entity_store import StoreWriter
 from stringlines.proto_definitions.py import FeedMessage
 
 logger = structlog.get_logger(__name__)
