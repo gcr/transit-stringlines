@@ -18,3 +18,4 @@ trips_history*
 # vim files
 *.sw*
 .njt_token
+current-trips.proto*

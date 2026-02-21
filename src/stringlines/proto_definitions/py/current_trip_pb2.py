@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from . import gtfs_realtime_pb2 as gtfs__realtime__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x63urrent-trip.proto\x1a\x13gtfs-realtime.proto\"A\n\rTransitFilter\x12\x30\n\x0b\x66ilter_time\x18\x01 \x01(\x0b\x32\x1b.transit_realtime.TimeRange\"\xd2\x01\n\x13PublicTransitStatus\x12\x11\n\ttimestamp\x18\x01 \x01(\x04\x12\x1e\n\x06\x64omain\x18\x02 \x01(\x0b\x32\x0e.TransitFilter\x12=\n\rcurrent_trips\x18\x03 \x03(\x0b\x32&.PublicTransitStatus.CurrentTripsEntry\x1a\x41\n\x11\x43urrentTripsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\x1b\n\x05value\x18\x02 \x01(\x0b\x32\x0c.CurrentTrip:\x02\x38\x01*\x06\x08\xe8\x07\x10\xd0\x0f\"\xf2\x01\n\x0b\x43urrentTrip\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\x11\n\tagency_ns\x18\x02 \x01(\t\x12\x17\n\x0f\x66\x65tch_timestamp\x18\x03 \x01(\x04\x12/\n\tfull_trip\x18\x04 \x01(\x0b\x32\x1c.transit_realtime.TripUpdate\x12\x34\n\x07vehicle\x18\x05 \x01(\x0b\x32#.transit_realtime.VehicleDescriptor\x12;\n\x10vehicle_position\x18\x06 \x01(\x0b\x32!.transit_realtime.VehiclePosition*\x06\x08\xe8\x07\x10\xd0\x0f\x42\x1d\n\x1b\x63om.google.transit.realtime')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x63urrent-trip.proto\x1a\x13gtfs-realtime.proto\"A\n\rTransitFilter\x12\x30\n\x0b\x66ilter_time\x18\x01 \x01(\x0b\x32\x1b.transit_realtime.TimeRange\"\x95\x01\n\x13PublicTransitStatus\x12\x11\n\ttimestamp\x18\x01 \x01(\x04\x12\x1e\n\x06\x66ilter\x18\x02 \x01(\x0b\x32\x0e.TransitFilter\x12#\n\rcurrent_trips\x18\x03 \x03(\x0b\x32\x0c.CurrentTrip\x12\x1e\n\x16n_feed_messages_parsed\x18\x04 \x01(\x04*\x06\x08\xe8\x07\x10\xd0\x0f\"\xbc\x01\n\x0b\x43urrentTrip\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\x11\n\tagency_ns\x18\x02 \x01(\t\x12\x17\n\x0f\x66\x65tch_timestamp\x18\x03 \x01(\x04\x12/\n\tfull_trip\x18\x04 \x01(\x0b\x32\x1c.transit_realtime.TripUpdate\x12;\n\x10vehicle_position\x18\x06 \x01(\x0b\x32!.transit_realtime.VehiclePosition*\x06\x08\xe8\x07\x10\xd0\x0f\x42\x1d\n\x1b\x63om.google.transit.realtime')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,14 +33,10 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'current_trip_pb2', _globals
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\033com.google.transit.realtime'
-  _globals['_PUBLICTRANSITSTATUS_CURRENTTRIPSENTRY']._loaded_options = None
-  _globals['_PUBLICTRANSITSTATUS_CURRENTTRIPSENTRY']._serialized_options = b'8\001'
   _globals['_TRANSITFILTER']._serialized_start=43
   _globals['_TRANSITFILTER']._serialized_end=108
   _globals['_PUBLICTRANSITSTATUS']._serialized_start=111
-  _globals['_PUBLICTRANSITSTATUS']._serialized_end=321
-  _globals['_PUBLICTRANSITSTATUS_CURRENTTRIPSENTRY']._serialized_start=248
-  _globals['_PUBLICTRANSITSTATUS_CURRENTTRIPSENTRY']._serialized_end=313
-  _globals['_CURRENTTRIP']._serialized_start=324
-  _globals['_CURRENTTRIP']._serialized_end=566
+  _globals['_PUBLICTRANSITSTATUS']._serialized_end=260
+  _globals['_CURRENTTRIP']._serialized_start=263
+  _globals['_CURRENTTRIP']._serialized_end=451
 # @@protoc_insertion_point(module_scope)
