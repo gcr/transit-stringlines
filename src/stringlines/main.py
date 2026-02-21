@@ -15,6 +15,7 @@ from cyclopts import App
 import requests
 import structlog
 
+from stringlines.agency_feed import GTFSRTAgencyConfig
 from stringlines.feed_entity_store import StoreWriter
 from stringlines.proto_definitions.py import FeedMessage
 
@@ -161,53 +162,9 @@ def merge_trip_updates(old: TripUpdate, new: TripUpdate, verbose: bool = False) 
     # TODO: what to do when
 '''
 
-@dataclass
-class GTFSRTAgencyConfig:
-    agency_ns: str
-    feed_url: str
-    http_method: Literal["GET", "POST"] = "GET"
-    extra_request_args: dict | None = None
 
 
 GTFSRT_CONFIGS = [
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw",
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="njt_testraildata",
-        feed_url="https://testraildata.njtransit.com/api/GTFSRT/getTripUpdates",
-        http_method="POST",
-        extra_request_args={"data": {"token": Path(".njt_token").read_text().strip()}},
-    ),
-    GTFSRTAgencyConfig(
-        agency_ns="nyct",
-        feed_url="https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si",
-    ),
 ]
 
 @app.command
