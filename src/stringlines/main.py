@@ -13,7 +13,7 @@ from cyclopts import App, Parameter
 from tqdm.rich import tqdm
 
 from compression import zstd
-from stringlines import agency_feed
+from stringlines import agency_feed_parser
 from stringlines.feed_entity_store import StoreReader, StoreWriter
 from stringlines.proto_definitions.py import FeedMessage
 from stringlines.proto_definitions.py.current_trip_pb2 import CurrentTrip, PublicTransitStatus
@@ -22,7 +22,7 @@ logger = structlog.get_logger(__name__)
 app = App()
 
 
-AGENCIES = [agency_feed.NYCAgency()]
+AGENCIES = [agency_feed_parser.NYCTAgencyFeedParser()]
 
 
 @app.command
@@ -65,7 +65,7 @@ def update_current(
                          Parameter(alias="-n")] = None,
 ):
     store = StoreReader(in_path=store_path)
-    agency_feed_parser = agency_feed.NYCAgency()
+    parser = agency_feed_parser.NYCTAgencyFeedParser()
 
     if out_path.exists():
         status = PublicTransitStatus.FromString(zstd.decompress(out_path.read_bytes()))
@@ -94,8 +94,8 @@ def update_current(
         if "api-endpoint.mta.info" in url:
             n_feed_messages_parsed += 1
             feed_msg = FeedMessage.FromString(feed_msg)
-            for trip in agency_feed_parser.parse_trips([feed_msg]):
-                trips[trip.key] = agency_feed_parser.merge(trips.get(trip.key), trip, ignore_older=True)
+            for trip in parser.parse_trips([feed_msg]):
+                trips[trip.key] = parser.merge(trips.get(trip.key), trip, ignore_older=True)
     status = PublicTransitStatus()
     status.timestamp = max(trip.fetch_timestamp for trip in trips.values())
     status.n_feed_messages_parsed = n_feed_messages_parsed

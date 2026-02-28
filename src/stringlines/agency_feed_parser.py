@@ -18,7 +18,7 @@ logger = structlog.get_logger(__name__)
 
 
 @dataclass
-class GTFSRTAgencyConfig:
+class AgencyFeedParser:
     @property
     def agency_ns(self) -> str: ...
 
@@ -34,6 +34,9 @@ class GTFSRTAgencyConfig:
         """Merge an old and new CurrentTrip message, returning the merged result."""
         ...
 
+    def _format_stop_id(self, stop_id: str) -> str:
+        return f"{self.agency_ns}:{stop_id}"
+
 
 _NYCT_FEED_URLS = [
     "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
@@ -48,7 +51,7 @@ _NYCT_FEED_URLS = [
 
 
 @dataclass
-class NYCAgency(GTFSRTAgencyConfig):
+class NYCTAgencyFeedParser(AgencyFeedParser):
     """
     GTFS-RT feed configuration for the New York City Transit Authority (NYCT).
 
@@ -100,8 +103,11 @@ class NYCAgency(GTFSRTAgencyConfig):
                     trips[key].agency_ns = self.agency_ns
                     trips[key].fetch_timestamp = feed.header.timestamp
                     trips[key].full_trip.CopyFrom(trip_update)
+                    for stu in trips[key].full_trip.stop_time_update:
+                        stu.stop_id = self._format_stop_id(stu.stop_id)
                 elif entity.HasField("vehicle"):
                     vehicle_position = entity.vehicle
+                    vehicle_position.stop_id = self._format_stop_id(vehicle_position.stop_id)
                     key = self._trip_identifier(vehicle_position.trip)
                     if key not in trips:
                         logger.warning(
