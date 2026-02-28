@@ -462,6 +462,18 @@ wheels = [
 ]
 
 [[package]]
+name = "gtfs-lite"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pandas" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ec/50/6751f74340c3390bc52ab25217192100eafeb8c87fcef5d2a84eaab7d23d/gtfs-lite-0.2.1.tar.gz", hash = "sha256:e1ab1753a76547e1fb1ef727629f562a39dcbb35511236bf4c5fb220c3c8e393", size = 14861, upload-time = "2023-11-08T16:37:59.894Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e3/c5/33bf003c52d3c1cc0dbc75dfe707bc9904b2dde8b82f96c9cc9ae6903d33/gtfs_lite-0.2.1-py3-none-any.whl", hash = "sha256:ba85e3d6ff9dfe3d9f2dad9a9a0e0b48b392fd083d069346b7de77d5d1169e31", size = 14141, upload-time = "2023-11-08T16:37:53.364Z" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1688,6 +1700,8 @@ dependencies = [
     { name = "cyclopts" },
     { name = "duckdb" },
     { name = "grpcio-tools" },
+    { name = "gtfs-lite" },
+    { name = "httpx" },
     { name = "ipykernel" },
     { name = "ipywidgets" },
     { name = "jupyterlab" },
@@ -1713,6 +1727,8 @@ requires-dist = [
     { name = "cyclopts", specifier = ">=4.5.2" },
     { name = "duckdb", specifier = ">=1.4.4" },
     { name = "grpcio-tools", specifier = ">=1.78.0" },
+    { name = "gtfs-lite", specifier = ">=0.2.1" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "ipykernel", specifier = ">=7.2.0" },
     { name = "ipywidgets", specifier = ">=8.1.8" },
     { name = "jupyterlab", specifier = ">=4.5.4" },

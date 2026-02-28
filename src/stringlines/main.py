@@ -101,6 +101,8 @@ def update_current(
     status.n_feed_messages_parsed = n_feed_messages_parsed
     for trip in trips.values():
         status.current_trips.append(trip)
+
+    status.stops.extend(parser.fetch_stop_list())
     out_path.write_bytes(zstd.compress(status.SerializeToString(), level=19))
     logger.info(
         "Wrote updated public transit status",

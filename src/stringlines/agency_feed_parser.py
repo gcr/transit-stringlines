@@ -3,12 +3,17 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+import io
 from typing import Iterable
 
+import pandas as pd
 import requests
 import structlog
+import httpx
+import gtfslite
 
 from stringlines.proto_definitions.py import CurrentTrip, FeedMessage, nyct_subway_pb2
+from stringlines.proto_definitions.py.current_trip_pb2 import Stop
 from stringlines.proto_definitions.py.gtfs_realtime_pb2 import (
     TripDescriptor,
     VehiclePosition,
@@ -37,7 +42,11 @@ class AgencyFeedParser:
     def _format_stop_id(self, stop_id: str) -> str:
         return f"{self.agency_ns}:{stop_id}"
 
+    def fetch_stop_list(self) -> Iterable[Stop]:
+        ...
 
+
+_NYCT_GTFS_STATIC_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip"
 _NYCT_FEED_URLS = [
     "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
     "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
@@ -213,3 +222,22 @@ class NYCTAgencyFeedParser(AgencyFeedParser):
         new.full_trip.stop_time_update.clear()
         new.full_trip.stop_time_update.extend(updated_schedule)
         return new
+
+    def fetch_stop_list(self) -> Iterable[Stop]:
+        logger.info("Fetching NYCT GTFS static data")
+        response = httpx.get(_NYCT_GTFS_STATIC_URL)
+        response.raise_for_status()
+        gtfs = gtfslite.GTFS.load_zip(io.BytesIO(response.content))
+        for _, row in gtfs.stops.iterrows():
+            stop = Stop(
+                stop_id=self._format_stop_id(row.stop_id),
+                agency_ns=self.agency_ns,
+                stop_name=row.stop_name,
+                stop_lat=row.stop_lat,
+                stop_lon=row.stop_lon,
+                location_type=row.location_type if not pd.isna(row.location_type) else None,
+                parent_station=self._format_stop_id(row.parent_station) if not pd.isna(row.parent_station) else None,
+            )
+            yield stop
+
+
